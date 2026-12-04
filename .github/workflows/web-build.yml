@@ -62,7 +62,7 @@ jobs:
           name: Stillwater-Web
           path: web-build/
           if-no-files-found: error
-                - uses: actions/upload-pages-artifact@v3
+- uses: actions/upload-pages-artifact@v3
         with:
           path: web-build/
 
