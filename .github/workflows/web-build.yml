@@ -1,0 +1,64 @@
+name: Stillwater Web Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/web-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install Godot
+        run: |
+          V=4.6.2-stable
+          BASE=https://github.com/godotengine/godot-builds/releases/download/$V
+          wget "$BASE/Godot_v${V}_linux.x86_64.zip"
+          unzip Godot_v${V}_linux.x86_64.zip
+          mv Godot_v${V}_linux.x86_64 godot
+          wget "$BASE/Godot_v${V}_export_templates.tpz"
+          unzip Godot_v${V}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/4.6.2.stable
+
+      - name: Configure web renderer
+        run: |
+          sed -i '/^\[rendering\]/a renderer/rendering_method="gl_compatibility"\nrenderer/rendering_method.mobile="gl_compatibility"' project.godot
+          sed -i 's/"Forward Plus"/"GL Compatibility"/' project.godot
+          cat > export_presets.cfg <<'EOF'
+          [preset.0]
+          name="Web"
+          platform="Web"
+          runnable=true
+          export_filter="all_resources"
+          exclude_filter="assets/art_v2/*,assets/xianxia/*,assets/unused/*,docs/*,.superpowers/*"
+          export_path="web-build/index.html"
+
+          [preset.0.options]
+          variant/thread_support=false
+          vram_texture_compression/for_desktop=true
+          vram_texture_compression/for_mobile=true
+          EOF
+          mkdir -p web-build
+
+      - name: Build game
+        run: |
+          ./godot --headless --editor --import --path .
+          ./godot --headless --path . --export-release Web web-build/index.html
+          test -s web-build/index.wasm
+          cp LICENSE LICENSE_SCOPE.md THIRD_PARTY_NOTICES.md web-build/
+          cp -r licenses web-build/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stillwater-Web
+          path: web-build/
+          if-no-files-found: error
